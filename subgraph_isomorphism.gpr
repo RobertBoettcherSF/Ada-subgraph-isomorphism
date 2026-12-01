@@ -28,5 +28,10 @@ project Subgraph_Isomorphism is
    for Exec_Dir use "bin";
 
    -- Main program to compile and run
-   for Main use ("test_subgraph.adb");
+   for Main use ("test_subgraph.adb", "check_subgraph.adb");
+
+   -- check_subgraph compares both algorithms with a brute-force enumeration (run ./bin/check_subgraph)
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnatwa");
+   end Compiler;
 end Subgraph_Isomorphism;
