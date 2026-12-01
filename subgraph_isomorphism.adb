@@ -38,16 +38,18 @@ package body Subgraph_Isomorphism is
    -- Raises Invalid_Edge if attempting to add a self-loop
    procedure Add_Edge(G : in out Graph; From, To : Integer) is
    begin
-      if From > G.Num_Vertices or To > G.Num_Vertices then
+      if From < 1 or To < 1 or From > G.Num_Vertices or To > G.Num_Vertices then
          raise Invalid_Vertex with "Vertex index exceeds current graph size";
       end if;
       if From = To then
          raise Invalid_Edge with "Self-loops are not supported";
       end if;
       -- Add edge in both directions (undirected graph)
+      if not G.Adj_Matrix(From, To) then
+         G.Num_Edges := G.Num_Edges + 1;   -- an edge that is already present is not counted again
+      end if;
       G.Adj_Matrix(From, To) := True;
       G.Adj_Matrix(To, From) := True;
-      G.Num_Edges := G.Num_Edges + 1;
    end Add_Edge;
 
    -- Recursive backtracking procedure for Ullmann's algorithm
@@ -90,13 +92,6 @@ package body Subgraph_Isomorphism is
                         -- If H_Mapped and H_Vertex are adjacent in H, their images must be adjacent in G
                         if H.Adj_Matrix(H_Mapped, H_Vertex) and then
                            not G.Adj_Matrix(G_Prev, G_Candidate) then
-                           Valid := False;
-                           exit;  -- Prune this branch
-                        end if;
-
-                        -- If H_Mapped and H_Vertex are NOT adjacent in H, their images must NOT be adjacent in G
-                        if not H.Adj_Matrix(H_Mapped, H_Vertex) and then
-                           G.Adj_Matrix(G_Prev, G_Candidate) then
                            Valid := False;
                            exit;  -- Prune this branch
                         end if;
@@ -181,19 +176,46 @@ package body Subgraph_Isomorphism is
 
       -- Simplified: Generate all possible mappings (without full constraint checking)
       declare
-         Current_Mapping : Vertex_Mapping_Type;
+         Current_Mapping : Vertex_Mapping_Type := (others => 1);
+         Used : State_Array := (others => False);
          Local_Count : Natural := 0;
-      begin
-         Current_Mapping := (others => 1);
-         -- Generate all combinations of H.Num_Vertices vertices from G
-         for Depth in 1 .. H.Num_Vertices loop
-            for G_Candidate in 1 .. G.Num_Vertices loop
-               Current_Mapping(Depth) := G_Candidate;
+         Cap : constant Natural := Natural'Min (Max_Mappings, Mapping_List_Type'Last);
+
+         procedure Extend (Depth : Integer) is
+         begin
+            if Depth > H.Num_Vertices then
                Local_Count := Local_Count + 1;
-               if Local_Count >= Max_Mappings then exit; end if;
+               Mappings(Local_Count) := Current_Mapping;
+               return;
+            end if;
+            for G_Candidate in 1 .. G.Num_Vertices loop
+               exit when Local_Count >= Cap;
+               if not Used(G_Candidate) then
+                  declare
+                     Valid : Boolean := True;
+                  begin
+                     for H_Mapped in 1 .. Depth - 1 loop
+                        if H.Adj_Matrix(H_Mapped, Depth) and then
+                           not G.Adj_Matrix(Current_Mapping(H_Mapped), G_Candidate)
+                        then
+                           Valid := False;
+                           exit;
+                        end if;
+                     end loop;
+                     if Valid then
+                        Current_Mapping(Depth) := G_Candidate;
+                        Used(G_Candidate) := True;
+                        Extend (Depth + 1);
+                        Used(G_Candidate) := False;
+                     end if;
+                  end;
+               end if;
             end loop;
-            if Local_Count >= Max_Mappings then exit; end if;
-         end loop;
+         end Extend;
+      begin
+         if Cap > 0 then
+            Extend (1);
+         end if;
          Found_Count := Local_Count;
       end;
    end Ullmann_Find_All_Mappings;
@@ -234,12 +256,29 @@ package body Subgraph_Isomorphism is
       end case;
    end Find_All_Mappings;
 
+   --  Number of distinct edges currently in the adjacency matrix
+   function Edge_Count (G : Graph) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.Num_Vertices loop
+         for J in I + 1 .. G.Num_Vertices loop
+            if G.Adj_Matrix(I, J) then
+               N := N + 1;
+            end if;
+         end loop;
+      end loop;
+      return N;
+   end Edge_Count;
+
    -- Check if two graphs are isomorphic (must have same number of vertices)
    function Are_Isomorphic(
       G, H : Graph;
       Algorithm : Algorithm_Type := VF2) return Boolean is
    begin
-      return G.Num_Vertices = H.Num_Vertices and then Is_Subgraph(G, H, Algorithm);
+      --  Same vertices, same edges, and H embeds into G: then the embedding is an isomorphism
+      return G.Num_Vertices = H.Num_Vertices
+        and then Edge_Count (G) = Edge_Count (H)
+        and then Is_Subgraph(G, H, Algorithm);
    end Are_Isomorphic;
 
    -- Print basic graph information

@@ -8,8 +8,10 @@ Decides whether a pattern graph H is isomorphic to a subgraph of a target graph 
 ## Features
 - **Ullmann's algorithm (1976):** classic backtracking.
 - **VF2 (Cordella et al., 2004):** backtracking with stronger pruning; the default.
-- **Decision:** `Is_Subgraph (G, H, Algorithm)` returns a Boolean.
-- **Enumeration:** `Find_All_Mappings` returns up to 1,000 vertex mappings and their count.
+- **Decision:** `Is_Subgraph (G, H, Algorithm)` returns a Boolean. H is a subgraph of G when an injective vertex map sends every edge of H to an edge of G (G may have additional edges between the mapped vertices).
+- **Enumeration:** `Find_All_Mappings` returns every such mapping, up to `Max_Mappings` (at most 1,000), and their count.
+- **Isomorphism:** `Are_Isomorphic` requires the same number of vertices and edges and an embedding of H into G.
+- **Check:** `./bin/check_subgraph` compares both algorithms with a brute-force enumeration on 1,500 random graph pairs (fixed seed).
 - **Graph building:** `Initialize_Graph`, `Add_Vertex`, `Add_Edge`, with `Graph_Too_Large`, `Invalid_Vertex` and `Invalid_Edge` exceptions.
 
 ## Building
@@ -35,7 +37,7 @@ Test 3: Empty Graphs
 Empty H in empty G: TRUE
 
 Test 4: Find All Mappings
-Found  6 mappings
+Found  4 mappings
 All tests completed!
 ```
 
